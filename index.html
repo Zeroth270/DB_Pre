@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Distributed Database, Database Link &amp; Snapshot — DBMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&family=Silkscreen:wght@400;700&display=swap"
+    rel="stylesheet" />
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root {
+      --paper: #fbfbfb;
+      --ink: #000000;
+      --blueprint: #103dff;
+      --schematic: #0043ff;
+      --ash: #7d7d7d;
+      --periwinkle: #97acff;
+      --cornflower: #b6c8ff;
+      --ice: #e6ebff;
+      --mist: #f4f5f9;
+      --hairline: #e1e1e1;
+      --white: #ffffff;
+
+      --serif: "EB Garamond", Georgia, "Times New Roman", serif;
+      --pixel: "Departure Mono", "Silkscreen", "IBM Plex Mono", monospace;
+      --mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--serif);
+      font-size: 16px;
+      line-height: 1.6;
+      letter-spacing: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #root {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--paper);
+    }
+
+    /* Progress Bar (Blueprint Blue #103dff) */
+    .progress-track {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--ice);
+      z-index: 50;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--blueprint);
+      transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Masthead / Top Bar */
+    .masthead {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px 32px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .wordmark {
+      font-family: var(--pixel);
+      font-size: 14px;
+      font-weight: 400;
+      line-height: 1.2;
+      color: var(--blueprint);
+      text-transform: uppercase;
+      letter-spacing: 0;
+    }
+
+    .masthead-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-family: var(--pixel);
+      font-size: 11px;
+      color: var(--ash);
+      text-transform: uppercase;
+    }
+
+    .slide-counter {
+      color: var(--blueprint);
+    }
+
+    /* Glyph Divider Strip */
+    .glyph-divider {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .glyph-dashes {
+      flex: 1;
+      font-family: var(--pixel);
+      font-size: 10px;
+      line-height: 1;
+      color: var(--ash);
+      white-space: nowrap;
+      overflow: hidden;
+      opacity: 0.7;
+    }
+
+    .glyph-label {
+      font-family: var(--pixel);
+      font-size: 11px;
+      line-height: 1.33;
+      color: var(--ink);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    /* Main Stage */
+    .stage {
+      flex: 1;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 28px 32px 24px;
+      display: flex;
+      align-items: center;
+    }
+
+    .slide-card {
+      width: 100%;
+    }
+
+    /* Directional Animations */
+    .slide-card.dir-next {
+      animation: slideInRight 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .slide-card.dir-prev {
+      animation: slideInLeft 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes slideInRight {
+      from {
+        opacity: 0;
+        transform: translateX(24px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes slideInLeft {
+      from {
+        opacity: 0;
+        transform: translateX(-24px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+
+    .slide-card .ruled-header {
+      animation: fadeUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
+    }
+
+    .slide-card .slide-lede {
+      animation: fadeUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+    }
+
+    .slide-card .hairline-card,
+    .slide-card .figure-panel,
+    .slide-card .sql-panel,
+    .slide-card .table-panel,
+    .slide-card .prose-col {
+      animation: fadeUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+    }
+
+    .slide-card .grid-2>*:nth-child(2),
+    .slide-card .grid-3>*:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    .slide-card .grid-3>*:nth-child(3) {
+      animation-delay: 0.26s;
+    }
+
+    .svg-flow {
+      stroke-dasharray: 5 5;
+      animation: dashFlow 1.3s linear infinite;
+    }
+
+    /* Ruled Section Header */
+    .ruled-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+
+    .ruled-title {
+      font-family: var(--serif);
+      font-size: 20px;
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .ruled-line {
+      flex: 1;
+      height: 1px;
+      background: var(--ink);
+    }
+
+    .ruled-tag {
+      font-family: var(--pixel);
+      font-size: 11px;
+      line-height: 1.33;
+      color: var(--blueprint);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .slide-lede {
+      font-family: var(--serif);
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.65;
+      color: var(--ink);
+      margin-bottom: 24px;
+      max-width: 780px;
+    }
+
+    /* Drop Cap */
+    .drop-cap::first-letter {
+      float: left;
+      font-family: var(--serif);
+      font-size: 46px;
+      line-height: 0.85;
+      font-weight: 600;
+      padding-right: 8px;
+      padding-top: 4px;
+      color: var(--blueprint);
+    }
+
+    /* Layout Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+      align-items: start;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* Hairline Card (4px radius, 1px #e1e1e1 border, NO shadow) */
+    .hairline-card {
+      background: var(--paper);
+      border: 1px solid var(--hairline);
+      border-radius: 4px;
+      padding: 16px;
+    }
+
+    .chapter-head {
+      font-family: var(--pixel);
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 1.43;
+      text-transform: uppercase;
+      color: var(--ink);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chapter-head .num {
+      color: var(--blueprint);
+    }
+
+    .chapter-head .meta {
+      font-size: 10px;
+      color: var(--ash);
+    }
+
+    /* Prose & Bullet Lists */
+    .prose-text {
+      font-family: var(--serif);
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--ink);
+      text-align: justify;
+    }
+
+    ul.book-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    ul.book-list li {
+      position: relative;
+      padding-left: 16px;
+      font-family: var(--serif);
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--ink);
+    }
+
+    ul.book-list li::before {
+      content: "▪";
+      position: absolute;
+      left: 0;
+      top: 0;
+      color: var(--blueprint);
+      font-size: 12px;
+    }
+
+    ul.book-list li strong {
+      font-weight: 600;
+    }
+
+    /* Blueprint Figure Panel (0px radius, dotted grid, rotated FIG_00N) */
+    .figure-panel {
+      position: relative;
+      background-color: var(--paper);
+      background-image: radial-gradient(var(--hairline) 1px, transparent 1px);
+      background-size: 12px 12px;
+      border-radius: 0;
+      padding: 20px 28px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .fig-edge-left,
+    .fig-edge-right {
+      position: absolute;
+      top: 50%;
+      font-family: var(--pixel);
+      font-size: 10px;
+      line-height: 1.4;
+      color: var(--ash);
+      text-transform: uppercase;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .fig-edge-left {
+      left: 4px;
+      transform: translateY(-50%) rotate(-90deg);
+      transform-origin: center;
+    }
+
+    .fig-edge-right {
+      right: 4px;
+      transform: translateY(-50%) rotate(90deg);
+      transform-origin: center;
+    }
+
+    .fig-caption {
+      margin-top: 10px;
+      font-family: var(--pixel);
+      font-size: 10px;
+      line-height: 1.4;
+      color: var(--blueprint);
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    /* Title Slide (Slide 1) */
+    .title-spread {
+      padding: 12px 0;
+    }
+
+    .title-eyebrow {
+      font-family: var(--pixel);
+      font-size: 12px;
+      line-height: 1.43;
+      color: var(--blueprint);
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .title-main {
+      font-family: var(--serif);
+      font-size: clamp(26px, 3.6vw, 40px);
+      font-weight: 500;
+      line-height: 1.22;
+      color: var(--ink);
+      margin-bottom: 16px;
+      max-width: 760px;
+    }
+
+    .title-main span {
+      color: var(--blueprint);
+    }
+
+    .toc-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-family: var(--serif);
+      font-size: 15px;
+      line-height: 1.9;
+      color: var(--ink);
+    }
+
+    .toc-dots {
+      flex: 1;
+      border-bottom: 1px dotted var(--ash);
+      min-width: 24px;
+    }
+
+    .toc-num {
+      font-family: var(--pixel);
+      font-size: 10px;
+      color: var(--ash);
+    }
+
+    .meta-input {
+      width: 100%;
+      border: none;
+      border-bottom: 1px dashed var(--hairline);
+      background: transparent;
+      font-family: var(--serif);
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--ink);
+      padding: 2px 0;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .meta-input:focus,
+    .meta-input:hover {
+      border-bottom-color: var(--blueprint);
+    }
+
+    /* Oracle SQL Panel */
+    .sql-panel {
+      background: var(--paper);
+      border: 1px solid var(--hairline);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .sql-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--hairline);
+      background: var(--mist);
+      font-family: var(--pixel);
+      font-size: 10px;
+      color: var(--ash);
+      text-transform: uppercase;
+    }
+
+    .sql-bar .lang {
+      color: var(--blueprint);
+    }
+
+    .sql-pre {
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--ink);
+      white-space: pre;
+    }
+
+    .tok-kw {
+      color: var(--blueprint);
+      font-weight: 600;
+    }
+
+    .tok-str {
+      color: #0043ff;
+    }
+
+    .tok-cmt {
+      color: var(--ash);
+      font-style: italic;
+    }
+
+    .tok-num {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .tok-link {
+      color: var(--schematic);
+      text-decoration: underline;
+      text-decoration-style: dotted;
+    }
+
+    /* Comparison Table (IN/OUT FAQ Card style) */
+    .table-panel {
+      background: var(--paper);
+      border: 1px solid var(--hairline);
+      border-radius: 4px;
+      overflow-x: auto;
+    }
+
+    table.bp-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    table.bp-table th {
+      font-family: var(--pixel);
+      font-size: 11px;
+      font-weight: 400;
+      text-transform: uppercase;
+      color: var(--blueprint);
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--ink);
+      background: var(--paper);
+    }
+
+    table.bp-table td {
+      font-family: var(--serif);
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--ink);
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--hairline);
+      vertical-align: top;
+    }
+
+    table.bp-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    table.bp-table td:first-child {
+      font-family: var(--pixel);
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--ash);
+      white-space: nowrap;
+      padding-top: 14px;
+    }
+
+    /* Footer & Bevelled Key Buttons */
+    .footer {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 16px 32px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .key-btn {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.502);
+      border: 1px solid rgba(0, 0, 0, 0.502);
+      box-shadow:
+        rgba(255, 255, 255, 0.75) 1px 1px 0px 2px inset,
+        rgba(0, 0, 0, 0.1) -1px -1px 0px 2px inset;
+      font-family: var(--pixel);
+      font-size: 11px;
+      line-height: 16px;
+      text-transform: uppercase;
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.15s, color 0.15s, transform 0.1s;
+    }
+
+    .key-btn:hover:not(:disabled) {
+      border-color: var(--blueprint);
+      color: var(--blueprint);
+    }
+
+    .key-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .key-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    /* Dithered Block Progress Meter */
+    .meter-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .block-dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .block-dot {
+      width: 14px;
+      height: 8px;
+      border: 1px solid var(--ash);
+      background: transparent;
+      border-radius: 0;
+      cursor: pointer;
+      padding: 0;
+      transition: background 0.18s, border-color 0.18s, width 0.18s;
+    }
+
+    .block-dot.filled {
+      background: var(--cornflower);
+      border-color: var(--schematic);
+    }
+
+    .block-dot.active {
+      width: 24px;
+      background: var(--blueprint);
+      border-color: var(--blueprint);
+    }
+
+    .kbd-hint {
+      font-family: var(--pixel);
+      font-size: 10px;
+      color: var(--ash);
+      text-transform: uppercase;
+    }
+
+    /* Responsive */
+    @media (max-width: 860px) {
+
+      .grid-2,
+      .grid-3 {
+        grid-template-columns: 1fr;
+      }
+
+      .masthead,
+      .glyph-divider,
+      .stage,
+      .footer {
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+
+      .stage {
+        padding-top: 20px;
+        align-items: flex-start;
+      }
+
+      .fig-edge-left,
+      .fig-edge-right {
+        display: none;
+      }
+
+      .figure-panel {
+        padding: 16px 12px;
+      }
+
+      .kbd-hint {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback } = React;
+
+    /* ---------------- Oracle SQL Highlighter ---------------- */
+    const SQL_KEYWORDS = new Set([
+      "CREATE", "PUBLIC", "DATABASE", "LINK", "CONNECT", "TO", "IDENTIFIED",
+      "BY", "USING", "SELECT", "FROM", "WHERE", "INSERT", "INTO", "VALUES",
+      "UPDATE", "SET", "DELETE", "MATERIALIZED", "VIEW", "LOG", "ON", "WITH",
+      "PRIMARY", "KEY", "ROWID", "INCLUDING", "NEW", "REFRESH", "FAST",
+      "COMPLETE", "FORCE", "DEMAND", "COMMIT", "START", "NEXT", "SYSDATE",
+      "AS", "EXEC", "EXECUTE", "DROP", "OR", "REPLACE", "AND", "JOIN", "GROUP",
+      "ORDER", "COUNT", "SUM"
+    ]);
+
+    function highlightSql(code) {
+      const tokenRegex = /(--[^\n]*)|('(?:''|[^'])*')|(@[A-Za-z0-9_$.]+)|(\b[A-Za-z_][A-Za-z0-9_$]*\b)|(\b\d+(?:\.\d+)?\b)/g;
+      const parts = [];
+      let lastIdx = 0;
+      let match;
+
+      while ((match = tokenRegex.exec(code)) !== null) {
+        if (match.index > lastIdx) {
+          parts.push(code.slice(lastIdx, match.index));
+        }
+        const [full, comment, str, dblink, word, num] = match;
+        if (comment) {
+          parts.push(<span key={match.index} className="tok-cmt">{full}</span>);
+        } else if (str) {
+          parts.push(<span key={match.index} className="tok-str">{full}</span>);
+        } else if (dblink) {
+          parts.push(<span key={match.index} className="tok-link">{full}</span>);
+        } else if (word) {
+          if (SQL_KEYWORDS.has(word.toUpperCase())) {
+            parts.push(<span key={match.index} className="tok-kw">{full}</span>);
+          } else {
+            parts.push(full);
+          }
+        } else if (num) {
+          parts.push(<span key={match.index} className="tok-num">{full}</span>);
+        }
+        lastIdx = tokenRegex.lastIndex;
+      }
+      if (lastIdx < code.length) {
+        parts.push(code.slice(lastIdx));
+      }
+      return parts;
+    }
+
+    function SqlBlock({ title = "ORACLE SQL", code }) {
+      return (
+        <div className="sql-panel">
+          <div className="sql-bar">
+            <span>{title}</span>
+            <span className="lang">SQL // HIGHLIGHTED</span>
+          </div>
+          <pre className="sql-pre">{highlightSql(code)}</pre>
+        </div>
+      );
+    }
+
+    /* ---------------- Blueprint SVG Diagrams ---------------- */
+    function DistributedDbFigure() {
+      return (
+        <div className="figure-panel">
+          <span className="fig-edge-left">FIG_001</span>
+          <span className="fig-edge-right">[DDBMS_TOPOLOGY]</span>
+          <svg viewBox="0 0 380 220" width="100%" style={{ maxWidth: 380 }} aria-label="Distributed Database Topology">
+            {/* Isometric-style network loop */}
+            <ellipse className="svg-flow" cx="190" cy="112" rx="112" ry="52" fill="#e6ebff" stroke="#0043ff" strokeWidth="1.5" />
+            <text x="190" y="116" textAnchor="middle" fill="#103dff" fontSize="10" fontFamily="monospace" fontWeight="700">NETWORK BUS</text>
+
+            {/* Site A */}
+            <polygon points="24,30 122,30 132,20 34,20" fill="#e6ebff" stroke="#0043ff" strokeWidth="1.2" />
+            <rect x="24" y="30" width="98" height="40" fill="#f4f5f9" stroke="#0043ff" strokeWidth="1.4" />
+            <polygon points="122,30 132,20 132,60 122,70" fill="#97acff" stroke="#0043ff" strokeWidth="1.2" />
+            <text x="73" y="48" textAnchor="middle" fill="#000000" fontSize="10" fontFamily="monospace" fontWeight="700">SITE_A</text>
+            <text x="73" y="61" textAnchor="middle" fill="#103dff" fontSize="9" fontFamily="monospace">LOCAL DBMS</text>
+
+            {/* Site B */}
+            <polygon points="248,30 346,30 356,20 258,20" fill="#e6ebff" stroke="#0043ff" strokeWidth="1.2" />
+            <rect x="248" y="30" width="98" height="40" fill="#f4f5f9" stroke="#0043ff" strokeWidth="1.4" />
+            <polygon points="346,30 356,20 356,60 346,70" fill="#97acff" stroke="#0043ff" strokeWidth="1.2" />
+            <text x="297" y="48" textAnchor="middle" fill="#000000" fontSize="10" fontFamily="monospace" fontWeight="700">SITE_B</text>
+            <text x="297" y="61" textAnchor="middle" fill="#103dff" fontSize="9" fontFamily="monospace">LOCAL DBMS</text>
+
+            {/* Site C */}
+            <polygon points="136,162 234,162 244,152 146,152" fill="#e6ebff" stroke="#0043ff" strokeWidth="1.2" />
+            <rect x="136" y="162" width="98" height="40" fill="#ffffff" stroke="#0043ff" strokeWidth="1.4" />
+            <polygon points="234,162 244,152 244,192 234,202" fill="#b6c8ff" stroke="#0043ff" strokeWidth="1.2" />
+            <text x="185" y="180" textAnchor="middle" fill="#000000" fontSize="10" fontFamily="monospace" fontWeight="700">SITE_C</text>
+            <text x="185" y="193" textAnchor="middle" fill="#103dff" fontSize="9" fontFamily="monospace">LOCAL DBMS</text>
+
+            {/* Leader lines */}
+            <line x1="108" y1="70" x2="142" y2="90" stroke="#0043ff" strokeWidth="1.4" />
+            <line x1="272" y1="70" x2="238" y2="90" stroke="#0043ff" strokeWidth="1.4" />
+            <line x1="190" y1="152" x2="190" y2="128" stroke="#0043ff" strokeWidth="1.4" />
+          </svg>
+          <div className="fig-caption">MULTIPLE PHYSICAL SITES ACTING AS ONE LOGICAL DATABASE</div>
+        </div>
+      );
+    }
+
+    function FragmentationFigure() {
+      return (
+        <div className="figure-panel">
+          <span className="fig-edge-left">FIG_002</span>
+          <span className="fig-edge-right">[FRAGMENTATION]</span>
+          <svg viewBox="0 0 380 155" width="100%" style={{ maxWidth: 380 }} aria-label="Fragmentation Schematic">
+            {/* Master Table */}
+            <rect x="14" y="26" width="88" height="96" fill="#f4f5f9" stroke="#0043ff" strokeWidth="1.5" />
+            <text x="58" y="18" textAnchor="middle" fill="#103dff" fontSize="9.5" fontFamily="monospace" fontWeight="700">EMP_TABLE</text>
+            <line x1="14" y1="50" x2="102" y2="50" stroke="#97acff" strokeWidth="1" />
+            <line x1="14" y1="74" x2="102" y2="74" stroke="#97acff" strokeWidth="1" />
+            <line x1="14" y1="98" x2="102" y2="98" stroke="#97acff" strokeWidth="1" />
+            <line x1="58" y1="26" x2="58" y2="122" stroke="#97acff" strokeWidth="1" />
+
+            {/* Arrow */}
+            <line className="svg-flow" x1="110" y1="74" x2="146" y2="74" stroke="#0043ff" strokeWidth="1.5" />
+            <polygon points="145,70 153,74 145,78" fill="#0043ff" />
+
+            {/* Horizontal */}
+            <text x="212" y="18" textAnchor="middle" fill="#103dff" fontSize="9.5" fontFamily="monospace" fontWeight="700">HORIZONTAL (ROWS)</text>
+            <rect x="162" y="26" width="100" height="24" fill="#e6ebff" stroke="#0043ff" strokeWidth="1.3" />
+            <text x="212" y="42" textAnchor="middle" fill="#000000" fontSize="9.5" fontFamily="monospace">DEPT=10 (SITE A)</text>
+            <rect x="162" y="56" width="100" height="24" fill="#b6c8ff" stroke="#0043ff" strokeWidth="1.3" />
+            <text x="212" y="72" textAnchor="middle" fill="#000000" fontSize="9.5" fontFamily="monospace">DEPT=20 (SITE B)</text>
+
+            {/* Vertical */}
+            <text x="325" y="18" textAnchor="middle" fill="#103dff" fontSize="9.5" fontFamily="monospace" fontWeight="700">VERTICAL (COLS)</text>
+            <rect x="282" y="26" width="40" height="72" fill="#ffffff" stroke="#0043ff" strokeWidth="1.3" />
+            <text x="302" y="66" textAnchor="middle" fill="#000000" fontSize="8.5" fontFamily="monospace">ID,NAME</text>
+            <rect x="328" y="26" width="40" height="72" fill="#97acff" stroke="#0043ff" strokeWidth="1.3" />
+            <text x="348" y="66" textAnchor="middle" fill="#000000" fontSize="8.5" fontFamily="monospace">ID,SAL</text>
+
+            <text x="265" y="122" textAnchor="middle" fill="#7d7d7d" fontSize="9" fontFamily="monospace">HYBRID = HORIZONTAL + VERTICAL</text>
+          </svg>
+        </div>
+      );
+    }
+
+    function DbLinkFigure() {
+      return (
+        <div className="figure-panel">
+          <span className="fig-edge-left">FIG_003</span>
+          <span className="fig-edge-right">[DB_LINK]</span>
+          <svg viewBox="0 0 380 120" width="100%" style={{ maxWidth: 380 }} aria-label="Database Link Diagram">
+            <rect x="14" y="28" width="106" height="58" fill="#ffffff" stroke="#0043ff" strokeWidth="1.5" />
+            <text x="67" y="53" textAnchor="middle" fill="#000000" fontSize="10.5" fontFamily="monospace" fontWeight="700">LOCAL DB</text>
+            <text x="67" y="69" textAnchor="middle" fill="#7d7d7d" fontSize="9" fontFamily="monospace">USER QUERY</text>
+
+            <line className="svg-flow" x1="120" y1="57" x2="248" y2="57" stroke="#0043ff" strokeWidth="1.8" />
+            <polygon points="246,53 255,57 246,61" fill="#0043ff" />
+
+            <rect x="142" y="22" width="92" height="22" fill="#e6ebff" stroke="#0043ff" strokeWidth="1.2" />
+            <text x="188" y="37" textAnchor="middle" fill="#103dff" fontSize="9.5" fontFamily="monospace" fontWeight="700">@SALES_LINK</text>
+            <text x="188" y="75" textAnchor="middle" fill="#7d7d7d" fontSize="8.5" fontFamily="monospace">LIVE NETWORK FETCH</text>
+
+            <rect x="256" y="28" width="108" height="58" fill="#f4f5f9" stroke="#0043ff" strokeWidth="1.5" />
+            <polygon points="364,28 372,20 372,78 364,86" fill="#97acff" stroke="#0043ff" strokeWidth="1.2" />
+            <polygon points="256,28 264,20 372,20 364,28" fill="#e6ebff" stroke="#0043ff" strokeWidth="1.2" />
+            <text x="310" y="53" textAnchor="middle" fill="#000000" fontSize="10.5" fontFamily="monospace" fontWeight="700">REMOTE DB</text>
+            <text x="310" y="69" textAnchor="middle" fill="#103dff" fontSize="9" fontFamily="monospace">EMP TABLE</text>
+          </svg>
+          <div className="fig-caption">ONE-WAY POINTER FETCHING LIVE REMOTE DATA PER QUERY</div>
+        </div>
+      );
+    }
+
+    function SnapshotFigure() {
+      return (
+        <div className="figure-panel">
+          <span className="fig-edge-left">FIG_004</span>
+          <span className="fig-edge-right">[SNAPSHOT_MV]</span>
+          <svg viewBox="0 0 380 140" width="100%" style={{ maxWidth: 380 }} aria-label="Snapshot Refresh Diagram">
+            <rect x="14" y="18" width="114" height="46" fill="#e6ebff" stroke="#0043ff" strokeWidth="1.5" />
+            <text x="71" y="38" textAnchor="middle" fill="#000000" fontSize="10" fontFamily="monospace" fontWeight="700">MASTER TABLE</text>
+            <text x="71" y="53" textAnchor="middle" fill="#7d7d7d" fontSize="8.5" fontFamily="monospace">REMOTE DB</text>
+
+            <rect x="14" y="82" width="114" height="38" fill="#f4f5f9" stroke="#0043ff" strokeWidth="1.3" />
+            <text x="71" y="99" textAnchor="middle" fill="#103dff" fontSize="9.5" fontFamily="monospace" fontWeight="700">MV LOG</text>
+            <text x="71" y="112" textAnchor="middle" fill="#7d7d7d" fontSize="8.5" fontFamily="monospace">DELTA CHANGES</text>
+
+            <line x1="71" y1="64" x2="71" y2="82" stroke="#0043ff" strokeWidth="1.3" />
+
+            <line className="svg-flow" x1="128" y1="62" x2="238" y2="62" stroke="#0043ff" strokeWidth="1.8" />
+            <polygon points="236,58 245,62 236,66" fill="#0043ff" />
+            <text x="187" y="52" textAnchor="middle" fill="#103dff" fontSize="9" fontFamily="monospace" fontWeight="700">REFRESH</text>
+            <text x="187" y="76" textAnchor="middle" fill="#7d7d7d" fontSize="8.5" fontFamily="monospace">FAST / COMPLETE</text>
+
+            <rect x="248" y="32" width="114" height="58" fill="#ffffff" stroke="#0043ff" strokeWidth="1.5" />
+            <polygon points="362,32 370,24 370,82 362,90" fill="#b6c8ff" stroke="#0043ff" strokeWidth="1.2" />
+            <polygon points="248,32 256,24 370,24 362,32" fill="#e6ebff" stroke="#0043ff" strokeWidth="1.2" />
+            <text x="305" y="57" textAnchor="middle" fill="#000000" fontSize="10" fontFamily="monospace" fontWeight="700">SNAPSHOT (MV)</text>
+            <text x="305" y="73" textAnchor="middle" fill="#103dff" fontSize="8.5" fontFamily="monospace">LOCAL DISK COPY</text>
+          </svg>
+          <div className="fig-caption">PHYSICAL LOCAL COPY UPDATED BY SCHEDULED OR MANUAL REFRESH</div>
+        </div>
+      );
+    }
+
+    /* ---------------- 7 Slides ---------------- */
+    function Slide1({ student, setStudent }) {
+      const update = (field) => (e) => setStudent({ ...student, [field]: e.target.value });
+      return (
+        <div className="title-spread">
+          <div className="ruled-header">
+            <h2 className="ruled-title">Title &amp; Index.</h2>
+            <div className="ruled-line" />
+            <span className="ruled-tag">SLIDE 01 / 07</span>
+          </div>
+
+          <div className="grid-2" style={{ marginTop: 18 }}>
+            <div className="prose-col">
+              <div className="title-eyebrow">DBMS REFERENCE PRESENTATION</div>
+              <h1 className="title-main">
+                <span>Distributed Database</span>, Database Link &amp; Snapshot
+              </h1>
+              <p className="prose-text drop-cap" style={{ marginBottom: 20 }}>
+                Modern databases rarely live on a single machine. This manual covers how data is distributed across networked sites, how Oracle Database Links fetch live remote tables, and how Snapshots cache local copies for fast reads.
+              </p>
+
+              <div className="hairline-card">
+                <div className="chapter-head">
+                  <span><span className="num">00.</span> PRESENTER DETAILS</span>
+                </div>
+                <div style={{ display: "grid", gap: 10 }}>
+                  <div>
+                    <div style={{ fontFamily: "var(--pixel)", fontSize: 10, color: "var(--ash)" }}>NAME:</div>
+                    <input className="meta-input" value={student.name} onChange={update("name")} aria-label="Presenter Names" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="hairline-card">
+              <div className="chapter-head">
+                <span><span className="num">01.</span> TABLE OF CONTENTS</span>
+                <span className="meta">7 SLIDES</span>
+              </div>
+              <div>
+                {[
+                  ["01", "Title & Presenters"],
+                  ["02", "Distributed Database: Meaning & Types"],
+                  ["03", "Fragmentation, Replication & Trade-offs"],
+                  ["04", "Database Link: Types & Oracle SQL"],
+                  ["05", "Snapshot (MV) & Refresh Methods"],
+                  ["06", "Snapshot Oracle SQL Example"],
+                  ["07", "DB Link vs Snapshot & Conclusion"]
+                ].map(([num, label]) => (
+                  <div className="toc-row" key={num}>
+                    <span>{label}</span>
+                    <span className="toc-dots" />
+                    <span className="toc-num">SLIDE {num}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function Slide2() {
+      return (
+        <div>
+          <div className="ruled-header">
+            <h2 className="ruled-title">Distributed Database.</h2>
+            <div className="ruled-line" />
+            <span className="ruled-tag">SLIDE 02 / 07</span>
+          </div>
+          <p className="slide-lede">
+            A collection of logically related databases spread across multiple networked computers, managed as one unified system.
+          </p>
+
+          <div className="grid-2">
+            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              <div className="hairline-card">
+                <div className="chapter-head">
+                  <span><span className="num">2.1</span> MEANING &amp; CORE IDEA</span>
+                  <span className="meta">DDBMS</span>
+                </div>
+                <ul className="book-list">
+                  <li><strong>Logically one, physically many:</strong> Data sits on multiple sites connected by a network.</li>
+                  <li><strong>Location transparency:</strong> Users query data without knowing which site stores it.</li>
+                  <li><strong>High availability:</strong> If one site fails, other sites continue operating.</li>
+                </ul>
+              </div>
+
+              <div className="hairline-card">
+                <div className="chapter-head">
+                  <span><span className="num">2.2</span> TYPES OF DISTRIBUTED DB</span>
+                  <span className="meta">2 TYPES</span>
+                </div>
+                <ul className="book-list">
+                  <li><strong>Homogeneous:</strong> Every site runs the <strong>same</strong> DBMS (e.g., all Oracle) and same schema. Easy to manage.</li>
+                  <li><strong>Heterogeneous:</strong> Sites run <strong>different</strong> DBMS software (e.g., Oracle, MySQL, PostgreSQL). Needs gateways.</li>
+                </ul>
+              </div>
+            </div>
+
+            <DistributedDbFigure />
+          </div>
+        </div>
+      );
+    }
+
+    function Slide3() {
+      return (
+        <div>
+          <div className="ruled-header">
+            <h2 className="ruled-title">Fragmentation &amp; Replication.</h2>
+            <div className="ruled-line" />
+            <span className="ruled-tag">SLIDE 03 / 07</span>
+          </div>
+          <p className="slide-lede">
+            How tables are divided or copied across sites, along with the main benefits and challenges of distribution.
+          </p>
+
+          <div className="grid-2" style={{ marginBottom: 18 }}>
+            <div className="hairline-card">
+              <div className="chapter-head">
+                <span><span className="num">3.1</span> FRAGMENTATION</span>
+                <span className="meta">SPLITTING DATA</span>
+              </div>
+              <ul className="book-list">
+                <li><strong>Horizontal:</strong> Splits table by <strong>rows</strong> using a condition (e.g., Dept = 10 at Site A).</li>
+                <li><strong>Vertical:</strong> Splits table by <strong>columns</strong> (each fragment keeps the primary key).</li>
+                <li><strong>Hybrid:</strong> Combines horizontal and vertical splitting.</li>
+              </ul>
+            </div>
+
+            <FragmentationFigure />
+          </div>
+
+          <div className="grid-3">
+            <div className="hairline-card">
+              <div className="chapter-head">
+                <span><span className="num">3.2</span> REPLICATION</span>
+                <span className="meta">COPYING</span>
+              </div>
+              <ul className="book-list">
+                <li><strong>Full:</strong> Whole DB copied at every site.</li>
+                <li><strong>Partial:</strong> Selected fragments copied.</li>
+                <li><strong>None:</strong> Each fragment stored once.</li>
+              </ul>
+            </div>
+
+            <div className="hairline-card">
+              <div className="chapter-head">
+                <span><span className="num">3.3</span> ADVANTAGES</span>
+                <span className="meta">PROS</span>
+              </div>
+              <ul className="book-list">
+                <li><strong>Fast local reads</strong> near users.</li>
+                <li><strong>Fault tolerance</strong> if a node fails.</li>
+                <li><strong>Easy scaling</strong> by adding sites.</li>
+              </ul>
+            </div>
+
+            <div className="hairline-card">
+              <div className="chapter-head">
+                <span><span className="num">3.4</span> DISADVANTAGES</span>
+                <span className="meta">CONS</span>
+              </div>
+              <ul className="book-list">
+                <li><strong>Complex</strong> query optimization.</li>
+                <li><strong>Higher cost</strong> for network &amp; setup.</li>
+                <li><strong>Sync overhead</strong> for updates.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function Slide4() {
+      const dbLinkSql = `-- Create a Private Database Link
+CREATE DATABASE LINK sales_link
+CONNECT TO scott IDENTIFIED BY tiger
+USING 'SALES_ORCL';
+
+-- Query remote table using @link_name
+SELECT empno, ename, sal
+FROM emp@sales_link
+WHERE deptno = 10;`;
+
+      return (
+        <div>
+          <div className="ruled-header">
+            <h2 className="ruled-title">Database Link.</h2>
+            <div className="ruled-line" />
+            <span className="ruled-tag">SLIDE 04 / 07</span>
+          </div>
+          <p className="slide-lede">
+            An Oracle schema object that defines a one-way path from a local database to a remote database.
+          </p>
+
+          <div className="grid-2">
+            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              <div className="hairline-card">
+                <div className="chapter-head">
+                  <span><span className="num">4.1</span> MEANING</span>
+                  <span className="meta">REMOTE POINTER</span>
+                </div>
+                <ul className="book-list">
+                  <li>Lets local users query or modify tables in a <strong>remote database</strong>.</li>
+                  <li>Fetches <strong>live, real-time data</strong> over the network on every query.</li>
+                  <li>Stores <strong>no local copy</strong> of the remote table.</li>
+                </ul>
+              </div>
+
+              <div className="hairline-card">
+                <div className="chapter-head">
+                  <span><span className="num">4.2</span> TYPES OF DATABASE LINK</span>
+                  <span className="meta">3 TYPES</span>
+                </div>
+                <ul className="book-list">
+                  <li><strong>Private:</strong> Created by one user; only that user can access it.</li>
+                  <li><strong>Public:</strong> Created by DBA; usable by <strong>all local users</strong>.</li>
+                  <li><strong>Global:</strong> Managed centrally in a network directory for all DBs.</li>
+                </ul>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              <DbLinkFigure />
+              <SqlBlock title="ORACLE SQL // DATABASE LINK" code={dbLinkSql} />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function Slide5() {
+      return (
+        <div>
+          <div className="ruled-header">
+            <h2 className="ruled-title">Snapshot &amp; Refresh Methods.</h2>
+            <div className="ruled-line" />
+            <span className="ruled-tag">SLIDE 05 / 07</span>
+          </div>
+          <p className="slide-lede">
+            A Snapshot (called a Materialized View in modern Oracle) stores a physical local copy of remote query results.
+          </p>
+
+          <div className="grid-2" style={{ marginBottom: 18 }}>
+            <div className="hairline-card">
+              <div className="chapter-head">
+                <span><span className="num">5.1</span> WHAT IS A SNAPSHOT?</span>
+                <span className="meta">LOCAL COPY</span>
+              </div>
+              <ul className="book-list">
+                <li>Stores <strong>actual rows on local disk</strong> (unlike a standard view).</li>
+                <li>Makes heavy queries <strong>much faster</strong> and cuts network traffic.</li>
+                <li>Remains readable even if the remote database goes offline.</li>
+              </ul>
+            </div>
+
+            <SnapshotFigure />
+          </div>
+
+          <div className="grid-2">
+            <div className="hairline-card">
+              <div className="chapter-head">
+                <span><span className="num">5.2</span> REFRESH METHODS</span>
+                <span className="meta">HOW IT UPDATES</span>
+              </div>
+              <ul className="book-list">
+                <li><strong>COMPLETE:</strong> Clears snapshot and re-runs the full query.</li>
+                <li><strong>FAST:</strong> Copies only <strong>changed rows</strong> using an MV Log.</li>
+                <li><strong>FORCE:</strong> Tries <strong>FAST</strong> first; falls back to <strong>COMPLETE</strong>.</li>
+              </ul>
+            </div>
+
+            <div className="hairline-card">
+              <div className="chapter-head">
+                <span><span className="num">5.3</span> REFRESH MODES</span>
+                <span className="meta">WHEN IT UPDATES</span>
+              </div>
+              <ul className="book-list">
+                <li><strong>ON DEMAND:</strong> Refreshed manually or on a set schedule (e.g., hourly).</li>
+                <li><strong>ON COMMIT:</strong> Auto-refreshes whenever master table commits.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function Slide6() {
+      const logSql = `-- Step 1: Create MV Log on Master Table (Remote DB)
+CREATE MATERIALIZED VIEW LOG ON emp
+WITH PRIMARY KEY
+INCLUDING NEW VALUES;`;
+
+      const mvSql = `-- Step 2: Create Snapshot / Materialized View (Local DB)
+CREATE MATERIALIZED VIEW emp_snap
+REFRESH FAST
+START WITH SYSDATE
+NEXT SYSDATE + 1/24   -- Refresh every 1 hour
+AS
+SELECT empno, ename, job, sal
+FROM emp@sales_link
+WHERE deptno = 10;
+
+-- Step 3: Manual Refresh (ON DEMAND)
+EXEC DBMS_MVIEW.REFRESH('emp_snap', 'F');`;
+
+      return (
+        <div>
+          <div className="ruled-header">
+            <h2 className="ruled-title">Snapshot SQL Example.</h2>
+            <div className="ruled-line" />
+            <span className="ruled-tag">SLIDE 06 / 07</span>
+          </div>
+          <p className="slide-lede">
+            Creating a fast-refreshing Oracle Snapshot using a Materialized View Log on the master table and a Database Link.
+          </p>
+
+          <div className="grid-2">
+            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              <SqlBlock title="1. REMOTE MASTER SITE" code={logSql} />
+
+              <div className="hairline-card">
+                <div className="chapter-head">
+                  <span><span className="num">6.1</span> SQL BREAKDOWN</span>
+                  <span className="meta">NOTES</span>
+                </div>
+                <ul className="book-list">
+                  <li><strong>MV LOG:</strong> Tracks inserts, updates, and deletes on <code style={{ fontFamily: "var(--mono)", color: "var(--blueprint)" }}>emp</code> for fast incremental refresh.</li>
+                  <li><strong>START WITH / NEXT:</strong> Schedules automatic refresh every hour (<code style={{ fontFamily: "var(--mono)", color: "var(--blueprint)" }}>1/24</code> day).</li>
+                  <li><strong>DBMS_MVIEW.REFRESH:</strong> Runs an immediate manual refresh (<code style={{ fontFamily: "var(--mono)", color: "var(--blueprint)" }}>'F'</code> = Fast, <code style={{ fontFamily: "var(--mono)", color: "var(--blueprint)" }}>'C'</code> = Complete).</li>
+                </ul>
+              </div>
+            </div>
+
+            <SqlBlock title="2. LOCAL SNAPSHOT SITE" code={mvSql} />
+          </div>
+        </div>
+      );
+    }
+
+    function Slide7() {
+      return (
+        <div>
+          <div className="ruled-header">
+            <h2 className="ruled-title">Comparison &amp; Conclusion.</h2>
+            <div className="ruled-line" />
+            <span className="ruled-tag">SLIDE 07 / 07</span>
+          </div>
+          <p className="slide-lede">
+            Comparing Database Link and Snapshot across storage, freshness, speed, and network dependency.
+          </p>
+
+          <div className="table-panel" style={{ marginBottom: 18 }}>
+            <table className="bp-table">
+              <thead>
+                <tr>
+                  <th>Feature</th>
+                  <th>Database Link</th>
+                  <th>Snapshot (Materialized View)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Storage</td>
+                  <td>No local data stored; only a connection pointer.</td>
+                  <td>Stores a physical copy of data on local disk.</td>
+                </tr>
+                <tr>
+                  <td>Freshness</td>
+                  <td>Always 100% live (real-time data).</td>
+                  <td>Periodic; updated on schedule or commit.</td>
+                </tr>
+                <tr>
+                  <td>Query Speed</td>
+                  <td>Slower (depends on network latency).</td>
+                  <td>Very fast (reads directly from local disk).</td>
+                </tr>
+                <tr>
+                  <td>Network</td>
+                  <td>Remote DB must be online for every query.</td>
+                  <td>Works offline once data is cached locally.</td>
+                </tr>
+                <tr>
+                  <td>Best Use Case</td>
+                  <td>Real-time transactions &amp; live lookups.</td>
+                  <td>Reporting, dashboards &amp; read-heavy queries.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="hairline-card">
+            <div className="chapter-head">
+              <span><span className="num">7.1</span> CONCLUSION</span>
+              <span className="meta">SUMMARY</span>
+            </div>
+            <ul className="book-list">
+              <li><strong>Distributed Databases</strong> improve reliability and local access by splitting (fragmentation) or copying (replication) data across sites.</li>
+              <li>Choose a <strong>Database Link</strong> when you need <strong>live, up-to-the-second</strong> remote data.</li>
+              <li>Choose a <strong>Snapshot (Materialized View)</strong> when you need <strong>fast local reads</strong> and scheduled updates.</li>
+            </ul>
+          </div>
+        </div>
+      );
+    }
+
+    const SLIDES = [
+      { id: 1, label: "Title" },
+      { id: 2, label: "Distributed DB" },
+      { id: 3, label: "Fragmentation & Replication" },
+      { id: 4, label: "Database Link" },
+      { id: 5, label: "Snapshot & Refresh" },
+      { id: 6, label: "Snapshot SQL" },
+      { id: 7, label: "Comparison & Conclusion" }
+    ];
+
+    function App() {
+      const [current, setCurrent] = useState(0);
+      const [direction, setDirection] = useState("next");
+      const [student, setStudent] = useState({
+        name: "Sahil Kesharwani, Hitesh Mahajan"
+      });
+
+      const total = SLIDES.length;
+
+      const goTo = useCallback((target) => {
+        setCurrent((c) => {
+          const clamped = Math.max(0, Math.min(total - 1, target));
+          if (clamped !== c) {
+            setDirection(clamped > c ? "next" : "prev");
+          }
+          return clamped;
+        });
+      }, [total]);
+
+      const prev = useCallback(() => goTo(current - 1), [current, goTo]);
+      const next = useCallback(() => goTo(current + 1), [current, goTo]);
+
+      useEffect(() => {
+        const onKeyDown = (e) => {
+          if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) {
+            return;
+          }
+          if (e.key === "ArrowRight") {
+            e.preventDefault();
+            next();
+          } else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            prev();
+          }
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+      }, [next, prev]);
+
+      const progressPct = ((current + 1) / total) * 100;
+
+      const renderSlide = () => {
+        switch (current) {
+          case 0: return <Slide1 student={student} setStudent={setStudent} />;
+          case 1: return <Slide2 />;
+          case 2: return <Slide3 />;
+          case 3: return <Slide4 />;
+          case 4: return <Slide5 />;
+          case 5: return <Slide6 />;
+          case 6: return <Slide7 />;
+          default: return null;
+        }
+      };
+
+      return (
+        <>
+          <div className="progress-track" role="progressbar" aria-valuenow={current + 1} aria-valuemin={1} aria-valuemax={total}>
+            <div className="progress-fill" style={{ width: `${progressPct}%` }} />
+          </div>
+
+          <header className="masthead">
+            <div className="wordmark">DISTRIBUTED DB // LINK &amp; SNAPSHOT</div>
+            <div className="masthead-meta">
+              <span>DBMS MANUAL</span>
+              <span className="slide-counter">0{current + 1} / 0{total}</span>
+            </div>
+          </header>
+
+          <div className="glyph-divider" aria-hidden="true">
+            <span className="glyph-dashes">-- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --</span>
+            <span className="glyph-label">{SLIDES[current].label}</span>
+            <span className="glyph-dashes">-- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --</span>
+          </div>
+
+          <main className="stage">
+            <section className={`slide-card dir-${direction}`} key={current}>
+              {renderSlide()}
+            </section>
+          </main>
+
+          <div className="glyph-divider" aria-hidden="true">
+            <span className="glyph-dashes">-- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --</span>
+          </div>
+
+          <footer className="footer">
+            <button className="key-btn" onClick={prev} disabled={current === 0} aria-label="Previous Slide">
+              ← PREV
+            </button>
+
+            <div className="meter-wrap">
+              <div className="block-dots" role="tablist" aria-label="Slide Navigation">
+                {SLIDES.map((s, idx) => (
+                  <button
+                    key={s.id}
+                    className={`block-dot ${idx === current ? "active" : idx < current ? "filled" : ""}`}
+                    onClick={() => goTo(idx)}
+                    title={`Slide ${s.id}: ${s.label}`}
+                    aria-label={`Go to slide ${s.id}: ${s.label}`}
+                  />
+                ))}
+              </div>
+              <span className="kbd-hint">← / → ARROW KEYS TO NAVIGATE</span>
+            </div>
+
+            <button className="key-btn" onClick={next} disabled={current === total - 1} aria-label="Next Slide">
+              NEXT →
+            </button>
+          </footer>
+        </>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+
+</html>
